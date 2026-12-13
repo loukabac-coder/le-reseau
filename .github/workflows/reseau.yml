@@ -3,24 +3,44 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '7,22,37,52 * * * *'
+  push:
+    branches: [main, feat/animated-universe-v4]
+    paths: ['ui/**', '.github/workflows/reseau.yml', 'le-reseau-installation.zip']
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
-  group: reseau-pages
+  group: reseau-pages-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: unzip -q le-reseau-installation.zip -d build
-      - run: node --check build/app.js && node --check build/notion.mjs
+      - run: node ui/upgrade.mjs build
+      - run: node ui/verify.mjs build
+      - run: node --check build/notion.mjs && node --check build/build.mjs
+  build:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: unzip -q le-reseau-installation.zip -d build
+      - run: node ui/upgrade.mjs build
+      - run: node ui/verify.mjs build
       - run: node build.mjs
         working-directory: build
         env:
@@ -31,7 +51,11 @@ jobs:
           path: build/site
   deploy:
     needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
