@@ -1,0 +1,40 @@
+name: Synchroniser Le Réseau
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: reseau-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: unzip -q le-reseau-installation.zip -d build
+      - run: node --check build/app.js && node --check build/notion.mjs
+      - run: node build.mjs
+        working-directory: build
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          RESEAU_PASSWORD: ${{ secrets.RESEAU_PASSWORD }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
