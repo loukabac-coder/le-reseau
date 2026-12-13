@@ -1,0 +1,35 @@
+/* Build-time UI upgrade. Operates on existing code only, never on Notion data. */
+import {readFileSync,writeFileSync} from 'node:fs';
+import {dirname,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+const here=dirname(fileURLToPath(import.meta.url));
+const root=resolve(process.argv[2]||'.');
+let app=readFileSync(resolve(root,'app.js'),'utf8');
+let shell=readFileSync(resolve(root,'shell.html'),'utf8');
+let css=readFileSync(resolve(root,'style.css'),'utf8');
+const begin=app.indexOf('/* Deterministic shapes + custom GPU particle renderer. */'),end=app.indexOf('/* UI bindings */');
+if(begin<0||end<=begin)throw Error('Moteur source non reconnu : aucune modification appliquée.');
+app=app.slice(0,begin)+readFileSync(resolve(here,'engine.js'),'utf8')+'\n'+app.slice(end);
+app=app.replace("const SETTINGS='le-reseau.v1.settings'","const SETTINGS='le-reseau.v4.settings'").replace("const settings={shape:'galaxy'","const settings={shape:'blackhole'").replace("['galaxy','brain','orbit'].includes(s.shape)","['blackhole','galaxy','brain','orbit'].includes(s.shape)");
+app=app.replace(";const SETTINGS='le-reseau.v1.settings'",";const SETTINGS='le-reseau.v4.settings'");
+app=app.replace("$('#discoverBtn').onclick=()=>openPage('435bdfd4ad2a8183b43fffa47758ec90',true);",'');
+app=app.replace("{galaxy:'GALAXIE / 01',brain:'CERVEAU / 02',orbit:'ORBITES / 03'}","{blackhole:'SINGULARITÉ / 01',galaxy:'GALAXIE / 02',brain:'CERVEAU / 03',orbit:'ORBITES / 04'}");
+app=app.replace("connectionUI();if(window.RESEAU_LIVE)syncFromServer();","connectionUI();initOpeningSequence();if(window.RESEAU_LIVE)syncFromServer();");
+app=app.replace("store.apply(result.graph);rebuildNodes();","store.apply(result.graph);window.dispatchEvent(new Event('reseau:unlocked'));rebuildNodes();");
+app=app.replace("renderer:universe.gl?'webgl':'canvas'","renderer:universe.gl?'webgl':'canvas',version:'4.0',time:universe.time,lightTilt:universe.diskTilt,hierarchy:nodeObjects.map(n=>({id:n.id,depth:n.depth,radius:n.radius,x:n.screen.x,y:n.screen.y}))");
+// Keep short root labels visible on narrow screens; keep palette controls meaningful.
+app=app.replace("Math.min(180,store.get(n.id).title.length*5.3+18)","Math.min(180,l.textContent.length*5.3+18)");
+app=app.replace("x=p.x-w-16;l.style.left", "x=p.x-w-16;if(x<8)x=p.x+16;l.style.left");
+app=app.replace("this.sprites=['#fff2dc','#d7e5ff','#b1d6de'].map", "this.sprites=PALETTES[settings.palette].map");
+app=app.replace("palette(){this.lastSignature='';}", "palette(){this.makeSprites();this.lastSignature='';}");
+shell=shell.replace(/\s*<button class="discover-card" id="discoverBtn">[\s\S]*?<\/button>/,'');
+shell=shell.replace(/<div class="scene-copy" id="sceneCopy">[\s\S]*?<\/p><\/div>/,'<div class="scene-copy" id="sceneCopy"><div class="eyebrow"><span></span> TON SECOND CERVEAU</div><h1 id="introHeading" aria-label="Bonjour Louka."></h1><p id="introBody" aria-hidden="true"></p></div>');
+shell=shell.replace('<button data-shape="galaxy" class="active">','<button data-shape="blackhole" class="active"><span>◉</span> Trou noir</button><button data-shape="galaxy">');
+shell=shell.replace('GALAXIE / 01','SINGULARITÉ / 01').replace('V.02','V.04');
+shell=shell.replace('Les particules sont décoratives.','Les poussières et le trou noir sont des effets animés décoratifs.');
+shell=shell.replace('<title>','<meta name="reseau-version" content="4.0"><title>');
+css+='\n'+readFileSync(resolve(here,'immersion.css'),'utf8')+'\n.shape-controls button{white-space:nowrap;flex-shrink:0}@media(max-width:760px){.shape-controls button{padding:8px 6px}}';
+if(app.includes("$('#discoverBtn').onclick"))throw Error('Ancien bouton non retiré');
+if(!shell.includes('introHeading')||!shell.includes('data-shape="blackhole"'))throw Error('Structure UI incompatible');
+writeFileSync(resolve(root,'app.js'),app);writeFileSync(resolve(root,'shell.html'),shell);writeFileSync(resolve(root,'style.css'),css);
+console.log('UI 4.0 installée : rendu procédural, hiérarchie radiale, introduction progressive.');

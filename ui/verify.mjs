@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {resolve,dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {execFileSync} from 'node:child_process';
+import {createHash,randomBytes,pbkdf2Sync,createCipheriv,webcrypto} from 'node:crypto';
+import vm from 'node:vm';
+const root=resolve(process.argv[2]||'build');const ui=dirname(fileURLToPath(import.meta.url));let count=0;
+function ok(name,condition){assert.ok(condition,name);console.log('PASS '+name);count++;}
+const app=readFileSync(resolve(root,'app.js'),'utf8'),html=readFileSync(resolve(root,'shell.html'),'utf8'),css=readFileSync(resolve(root,'style.css'),'utf8');
+execFileSync(process.execPath,['--check',resolve(root,'app.js')]);ok('JavaScript generated syntax',true);
+ok('Black hole default and typewriter',app.includes("shape:'blackhole'")&&app.includes('initOpeningSequence'));
+ok('No obsolete card or CSS black hole',!html.includes('discoverBtn')&&!html.includes('singularity-wrap'));
+ok('Minimal non-modal introduction',html.includes('introHeading')&&!html.includes('Tout est<br>')&&!html.includes('openingSequence'));
+ok('Reduced sidebar',css.includes('--side:188px'));
+ok('Encrypted data loader retained',app.includes("fetch('./graph.enc.json'")&&app.includes("name:'AES-GCM'")&&app.includes('iterations:600000'));
+ok('Notion collector unchanged',createHash('sha256').update(readFileSync(resolve(root,'notion.mjs'))).digest('hex')==='fa9ffa770a94d5051c0c68fea51bfa4facf4c4d49ff9d4baed10c2291bd8291c');
+ok('Encryption builder unchanged',createHash('sha256').update(readFileSync(resolve(root,'build.mjs'))).digest('hex')==='efa8ffb53d935b1b811a633b712271eeeec57d9b7cdf9f5c29cd1dfe0ea281ef');
+const nodes=[],element=()=>({style:{setProperty(){}},dataset:{},setAttribute(){},append(){},classList:{toggle(){}}});
+const pages=[{id:'a',parent:null,title:'Root',group:'g',links:[]},{id:'b',parent:'a',title:'Child',group:'g',links:[]},{id:'c',parent:'b',title:'Deep',group:'g',links:[]},{id:'d',parent:null,title:'Root 2',group:'g',links:[]}];
+const ctx={console,Math,Map,Set,Float32Array,Error,URLSearchParams,document:{createElement:element},$:()=>({replaceChildren(){nodes.length=0;},append(x){nodes.push(x);}}),state:{graphRevision:0,selected:null,hovered:null},store:{pages,get:id=>pages.find(p=>p.id===id)},G:{g:{color:'#ffffff'}},allEdges:()=>[],edges:[]};
+vm.createContext(ctx);vm.runInContext(readFileSync(resolve(ui,'engine.js'),'utf8')+'\nrebuildNodes();globalThis.layout=nodeObjects.map(n=>({id:n.id,depth:n.depth,radius:n.radius}));',ctx);
+const layout=new Map(ctx.layout.map(n=>[n.id,n]));ok('Parent child radial order',layout.get('a').radius<layout.get('b').radius&&layout.get('b').radius<layout.get('c').radius);
+ok('Independent roots same innermost radius',layout.get('a').radius===layout.get('d').radius);
+ok('No decorative particles promoted to data nodes',nodes.length===pages.length);
+// Reproduce unchanged production encryption and browser WebCrypto decryption with synthetic data.
+const password='synthetic-test-only-'+randomBytes(12).toString('hex'),salt=randomBytes(32),iv=randomBytes(12),key=pbkdf2Sync(password,salt,600000,32,'sha256');
+const plain=JSON.stringify({version:2,pages:[],synthetic:true}),cipher=createCipheriv('aes-256-gcm',key,iv),data=Buffer.concat([cipher.update(plain,'utf8'),cipher.final(),cipher.getAuthTag()]);
+const material=await webcrypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
+const ck=await webcrypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['decrypt']);
+const decoded=await webcrypto.subtle.decrypt({name:'AES-GCM',iv},ck,data);ok('AES-GCM interoperable roundtrip',new TextDecoder().decode(decoded)===plain);
+const damaged=Buffer.from(data);damaged[0]^=1;await assert.rejects(webcrypto.subtle.decrypt({name:'AES-GCM',iv},ck,damaged));ok('Tampered ciphertext rejected',true);
+console.log(`${count} public checks passed. No Notion credentials or private snapshot used.`);
