@@ -9,7 +9,7 @@ const root=resolve(process.argv[2]||'build'),here=dirname(fileURLToPath(import.m
 function ok(name,value){assert.ok(value,name);count++;console.log('PASS '+name);}
 const app=readFileSync(resolve(root,'app.js'),'utf8'),html=readFileSync(resolve(root,'shell.html'),'utf8'),css=readFileSync(resolve(root,'style.css'),'utf8');
 execFileSync(process.execPath,['--check',resolve(root,'app.js')]);ok('Generated JavaScript parses',true);
-ok('Version 7.1 in HTML and diagnostics',html.includes('content="7.1"')&&app.includes("version:'7.1'"));
+ok('Version 8 in HTML and diagnostics',html.includes('content="8.0"')&&app.includes("version:'8.0'"));
 ok('Expanded scene and horizon',app.includes('this.w<760?.72:.86')&&app.includes('this.scale*.205'));
 ok('Adaptive decorative particle budget',app.includes('this.budgetFactor||1')&&app.includes('length:15000'));
 ok('Flight draws a visible signal',app.includes('Universe.prototype.drawRoute')&&app.includes('this.drawRoute(this.ctx)'));
@@ -39,4 +39,7 @@ ok('V7 is inside the application closure',app.indexOf('const V7 =')<app.indexOf(
 ok('Stable preferences key and legacy migration',app.includes("const SETTINGS='le-reseau.preferences.v1'")&&app.includes('le-reseau.v6.settings'));
 ok('Solar keyboard and speed controls are wired',app.includes('function v7Keyboard')&&app.includes('v7Init();connectionUI()')&&html.includes('id="speedRange"'));
 ok('GPU particles and Canvas fallback are both included',app.includes('gl.drawArrays(gl.POINTS,0,count)')&&app.includes('this.gpuDust?'));
-console.log(count+' routing, build and V7 checks passed. Synthetic fixtures only.');
+ok('V8 inside application and group shader active',app.indexOf('const V8={')<app.indexOf('/* UI bindings */')&&app.includes('clusterWeights[6]')&&app.includes('clusterColors[6]'));
+ok('V8 cache and solar directional lighting',app.includes('function v8Disc(')&&app.includes('nx*sx+ny*sy+nz*sz')&&app.includes('v8PlanetCursor'));
+ok('V8 accretion texture and true route retained',app.includes('v8HoleTexture')&&app.includes('lerp(x,B[j],v)'));
+console.log(count+' routing, build and V8 checks passed. Synthetic fixtures only.');
