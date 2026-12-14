@@ -1,0 +1,35 @@
+/* V7 complete styling: readable controls, generous invisible hit areas. */
+#nebulaV7{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#space{z-index:1}#connections{z-index:3}.nodes-layer{z-index:5}
+.node,.node.hub{width:44px;height:44px;min-width:44px;min-height:44px;pointer-events:auto!important}
+.node::before{width:4.2px;height:4.2px}.node.branch-node::before{width:5.3px;height:5.3px}
+.node.root-node::before,.node.hub::before{width:9px;height:9px}
+.node.dimmed{opacity:inherit!important;pointer-events:auto!important}
+.node.hub::after{animation:none;inset:12px}.node-label{opacity:1!important;transition:color .2s,border-color .2s}
+.node.v7-hidden{display:none!important}.node.keyboard-target::before{background:#fff3c9;box-shadow:0 0 0 5px #edc98248,0 0 26px #ffe2a9}
+.node.keyboard-target::after{display:block;inset:5px;border:1px solid #ffdfa8a0;border-radius:50%;animation:none}
+.node.v7-bright::before{box-shadow:0 0 11px #ffdca6,0 0 22px #ffdca655}
+.node.solar-body::before,.node.solar-body::after{opacity:0}
+.node.solar-body.keyboard-target::after{opacity:1}
+.node.solar-body:hover::after{display:block;opacity:.6;inset:0;border:1px solid #dfb56e7a;border-radius:50%;animation:none}
+.scene-controls .shape-controls{max-width:calc(100% - 150px);overflow-x:auto;scrollbar-width:thin}
+.shape-controls button{flex-shrink:0}.shape-controls [data-shape="solar"]{color:#d8b77c}
+.v7-tools{position:absolute;right:28px;top:88px;z-index:15;display:flex;gap:7px}
+.v7-tools button,.exit-immersion{padding:9px 13px;border:1px solid #cbb89426;border-radius:18px;background:#0c1016d9;color:#b9b7ad;font-size:10px}
+.v7-tools button.active{border-color:#e4c89075;color:#ffe7b9;background:#3c31234d}
+#sceneMode{max-width:205px}.scene-meta{top:137px}
+#keyboardHint{position:absolute;bottom:115px;left:50%;transform:translateX(-50%);z-index:16;display:flex;align-items:center;gap:12px;border:1px solid #e6ca8c44;border-radius:11px;background:#0c111aed;padding:10px 14px;max-width:80%;color:#e8d6b2;font-size:11px}
+#keyboardTitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}#keyboardPosition{color:#8692a4;font:9px var(--mono)}
+#keyboardOpen{font-size:10px;color:#eddfc2;white-space:nowrap}#keyboardOpen kbd{color:#cdbb94}
+.v7-speed{display:block;border-top:1px solid var(--line);margin:18px 0;padding-top:18px;color:#c5c8ce;font-size:12px}
+.v7-speed output{float:right;color:#e6c690;font:11px var(--mono)}.v7-speed input{display:block;width:100%;margin-top:16px;accent-color:#e6c690}
+.v7-speed small{display:block;line-height:1.6;color:#8691a3;font-size:10px;margin-top:8px}
+.exit-immersion{position:fixed;right:20px;bottom:20px;z-index:90;border-color:#e2c58a55;color:#f1dba8}
+body.v7-immersive .sidebar,body.v7-immersive .topbar,body.v7-immersive .scene-copy,body.v7-immersive .scene-meta,body.v7-immersive .scene-footer,body.v7-immersive .scene-controls,body.v7-immersive .v7-tools{display:none!important}
+body.v7-immersive #main{width:100%;margin:0;flex:1}body.v7-immersive .reader{z-index:35}
+body.in-transit #keyboardHint{display:none}.scene-hint{max-width:420px;white-space:normal}
+#universe:focus{outline:none}#universe:focus-visible{outline:1px solid #dcc28a22;outline-offset:-2px}
+@media(max-width:760px){.node,.node.hub{width:48px;height:48px;min-width:48px;min-height:48px}.v7-tools{top:73px;right:13px;gap:4px}.v7-tools button{padding:7px 10px;font-size:9px}.scene-meta{top:116px;right:14px}.scene-controls .shape-controls{max-width:calc(100% - 68px);overflow-x:auto;justify-content:flex-start}.shape-controls button{font-size:8px;padding:8px 8px}#keyboardHint{bottom:117px;max-width:90%;font-size:10px;padding:9px;gap:8px}#keyboardTitle{max-width:150px}.exit-immersion{bottom:16px;right:16px}.page-open .v7-tools{display:none}.scene-controls{bottom:74px}}
+@media(prefers-reduced-motion:reduce){.node-label{transition:none}}
+@media(min-width:761px){.page-open .v7-tools{right:calc(var(--reader) + 40px)}body.in-transit .v7-tools{right:28px}}
+#focusReaderV7{display:none}@media(max-width:760px){#focusReaderV7{display:inline-flex}.reader-bottom{gap:6px;flex-wrap:wrap}}

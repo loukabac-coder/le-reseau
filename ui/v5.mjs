@@ -48,5 +48,9 @@ patch('const per=4.8/(4.8-zz)','const per=4.8/Math.max(1.6,4.8-zz)');
 patch("version:'5.0'","version:'6.0'");
 html=html.replace('V.05','V.06').replace('name="reseau-version" content="5.0"','name="reseau-version" content="6.0"');
 
+patch("version:'6.0'","version:'7.0'");
+html=html.replace('V.06','V.07').replace('name="reseau-version" content="6.0"','name="reseau-version" content="7.0"');
+app+='\n'+readFileSync(resolve(here,'v7.js'),'utf8');
+css+='\n'+readFileSync(resolve(here,'v7.css'),'utf8');
 writeFileSync(resolve(root,'app.js'),app);writeFileSync(resolve(root,'shell.html'),html);writeFileSync(resolve(root,'style.css'),css);
 console.log('UI 5.0 : univers élargi, couches procédurales, voyages hiérarchiques. Collecte et chiffrement inchangés.');

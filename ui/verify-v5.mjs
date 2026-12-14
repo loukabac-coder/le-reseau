@@ -9,7 +9,7 @@ const root=resolve(process.argv[2]||'build'),here=dirname(fileURLToPath(import.m
 function ok(name,value){assert.ok(value,name);count++;console.log('PASS '+name);}
 const app=readFileSync(resolve(root,'app.js'),'utf8'),html=readFileSync(resolve(root,'shell.html'),'utf8'),css=readFileSync(resolve(root,'style.css'),'utf8');
 execFileSync(process.execPath,['--check',resolve(root,'app.js')]);ok('Generated JavaScript parses',true);
-ok('Version 6 in HTML and diagnostics',html.includes('content="6.0"')&&app.includes("version:'6.0'"));
+ok('Version 7.1 in HTML and diagnostics',html.includes('content="7.1"')&&app.includes("version:'7.1'"));
 ok('Expanded scene and horizon',app.includes('this.w<760?.72:.86')&&app.includes('this.scale*.205'));
 ok('Adaptive decorative particle budget',app.includes('this.budgetFactor||1')&&app.includes('length:15000'));
 ok('Flight draws a visible signal',app.includes('Universe.prototype.drawRoute')&&app.includes('this.drawRoute(this.ctx)'));
@@ -18,7 +18,7 @@ ok('Server side encryption untouched',createHash('sha256').update(readFileSync(r
 ok('Notion collector untouched',createHash('sha256').update(readFileSync(resolve(root,'notion.mjs'))).digest('hex')==='fa9ffa770a94d5051c0c68fea51bfa4facf4c4d49ff9d4baed10c2291bd8291c');
 ok('Flight respects reduced motion and pause',app.includes("if(settings.reduced||state.paused||state.view!=='network')"));
 ok('Destination reader stays hidden in transit',css.includes('body.in-transit .reader'));
-ok('Volumetric dust and unrestricted yaw',app.includes('z=v*rr')&&app.includes('this.drawYaw=this.yaw')); 
+ok('Volumetric dust and unrestricted yaw',app.includes('z=v*rr')&&app.includes('this.drawYaw=this.yaw'));
 ok('Minimum scene scale retained',app.includes('Math.max(.94,this.zoom)'));
 const tree={root:null,finance:'root',desks:'finance',fx:'desks',rates:'desks',macro:null,news:'macro'};
 const context={ancestors:id=>{const out=[];while(id&&Object.hasOwn(tree,id)){out.unshift({id});id=tree[id];}return out;}};vm.createContext(context);
@@ -35,4 +35,8 @@ same('Removed source recovers','removed','fx',['root','finance','desks','fx']);
 same('Unknown destination rejected','fx','removed',[]);
 for(const a of Object.keys(tree))for(const b of Object.keys(tree)){const r=route(a,b);for(let i=1;i<r.length;i++)assert.ok(tree[r[i]]===r[i-1]||tree[r[i-1]]===r[i]);}
 ok('Every segment in all route combinations is a real parent link',true);
-console.log(count+' V5 checks passed. Synthetic fixtures only.');
+ok('V7 is inside the application closure',app.indexOf('const V7 =')<app.indexOf('/* UI bindings */')&&app.trimEnd().endsWith('})();'));
+ok('Stable preferences key and legacy migration',app.includes("const SETTINGS='le-reseau.preferences.v1'")&&app.includes('le-reseau.v6.settings'));
+ok('Solar keyboard and speed controls are wired',app.includes('function v7Keyboard')&&app.includes('v7Init();connectionUI()')&&html.includes('id="speedRange"'));
+ok('GPU particles and Canvas fallback are both included',app.includes('gl.drawArrays(gl.POINTS,0,count)')&&app.includes('this.gpuDust?'));
+console.log(count+' routing, build and V7 checks passed. Synthetic fixtures only.');
