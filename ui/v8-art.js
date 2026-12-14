@@ -81,11 +81,15 @@ Universe.prototype.drawAtmosphere=function(c){
  if(!V8POS[settings.shape]){v8OldAtmos.call(this,c);return;}
  v8Refresh();const hubs=this.v8Hubs=v8Hubs(this.time,settings.shape),weights=v8Weights(),t=this.time;
  const pp=hubs.map((p,k)=>({k,p:this.project(p)})).sort((a,b)=>a.p.z-b.p.z);
+ // Avoid blocking the opening frame while all six nebula textures are generated.
+ const missing=pp.find(({k})=>weights[k]&&!V8.clouds.has(k));if(missing)v8Cloud(missing.k);
+ if(pp.some(({k})=>weights[k]&&!V8.clouds.has(k)))this.lastSignature='';
  c.save();c.globalCompositeOperation='screen';
  for(const {k,p} of pp){if(!weights[k])continue;const size=this.scale*(1.12+.05*Math.sin(t*.16+k))*p.p;
   c.save();c.translate(p.x,p.y);c.rotate(k*.8+t*.012+this.drawYaw*.22);
-  c.globalAlpha=clamp(settings.glow*.86*weights[k],0,1);c.drawImage(v8Cloud(k),-size/2,-size/2,size,size);
-  c.rotate(-.8-t*.018);c.globalAlpha=.32*weights[k]*settings.glow;c.drawImage(v8Cloud(k),-size*.53,-size*.38,size*1.06,size*.76);
+  const cloud=V8.clouds.get(k)||v8Sprite(V8COL[k]);
+  c.globalAlpha=clamp(settings.glow*.94*weights[k],0,1);c.drawImage(cloud,-size/2,-size/2,size,size);
+  if(settings.quality!=='fluid'){c.rotate(-.8-t*.018);c.globalAlpha=.32*weights[k]*settings.glow;c.drawImage(cloud,-size*.53,-size*.38,size*1.06,size*.76);}
   c.restore();
  }
  c.restore();
@@ -165,7 +169,7 @@ Universe.prototype.drawSolar=function(c){
  c.save();
  // Each orbit is tied to its actual Notion parent.
  for(const [id,b] of V7.solar){if(!b.depth||!V7.visible.has(id))continue;const parent=nodeMap.get(store.get(id)?.parent);if(!parent)continue;const o=this.world(parent);c.strokeStyle=b.depth===1?'#e4be7e':'#aab8c5';c.lineWidth=b.depth===1?.7:.45;c.globalAlpha=b.depth===1?.32:.19;c.beginPath();
-  for(let j=0;j<=72;j++){const a=j/72*TAU,p=this.project([o[0]+Math.cos(a)*b.radius,o[1]+Math.sin(a)*b.radius*Math.cos(b.tilt),o[2]+Math.sin(a)*b.radius*Math.sin(b.tilt)]);j?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y);}c.stroke();
+  const segments=b.depth===1?52:24;for(let j=0;j<=segments;j++){const a=j/segments*TAU,p=this.project([o[0]+Math.cos(a)*b.radius,o[1]+Math.sin(a)*b.radius*Math.cos(b.tilt),o[2]+Math.sin(a)*b.radius*Math.sin(b.tilt)]);j?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y);}c.stroke();
  }
  for(const n of nodeObjects){if(!V7.visible.has(n.id))continue;const b=V7.solar.get(n.id);if(!b)continue;ordered.push({n,b,p:this.project(this.world(n))});}
  ordered.sort((a,b)=>a.p.z-b.p.z);
@@ -186,7 +190,10 @@ Universe.prototype.drawSolar=function(c){
   const ring=b.depth===1&&b.index%3===2;if(ring){c.save();c.rotate(-.36+b.index*.12+Math.sin(this.drawYaw)*.22);v8Rings(c,r,false);c.restore();}
   c.globalAlpha=1;c.drawImage(V8.discs.get(n.id)?.canvas||v8FallbackDisc(b),-r*1.053,-r*1.053,r*2.106,r*2.106);
   if(isSun){c.globalCompositeOperation='lighter';for(let j=0;j<17;j++){const a=j*TAU/17+t*.09,len=r*(1.05+.19*(.5+.5*Math.sin(t*.66+j*2.7)));c.globalAlpha=.15+.16*(.5+.5*Math.sin(j+t));c.strokeStyle=j%3?'#ffbf6a':'#fff0c4';c.lineWidth=.85;c.beginPath();c.moveTo(Math.cos(a)*r*.95,Math.sin(a)*r*.95);c.quadraticCurveTo(Math.cos(a+.15)*len,Math.sin(a+.15)*len,Math.cos(a+.27)*r,Math.sin(a+.27)*r);c.stroke();}}
-  else if(b.depth===1){const a=Math.atan2(sun.y-p.y,sun.x-p.x);c.globalCompositeOperation='lighter';c.strokeStyle=b.index%3===0?'#99dafa':'#e9b982';c.globalAlpha=.32;c.lineWidth=1.3;c.beginPath();c.arc(0,0,r*1.014,a-1.15,a+1.15);c.stroke();}
+  if(isSun&&!settings.reduced){
+  c.globalCompositeOperation='lighter';for(let j=0;j<20;j++){const cycle=(t*(.09+j%3*.025)+j*.618033)%1,a=j*2.399963+cycle*.5,rad=r*(1.02+cycle*.83),x=Math.cos(a)*rad,y=Math.sin(a)*rad;const size=3+(1-cycle)*5;c.globalAlpha=(1-cycle)*.46;c.drawImage(v8Sprite('#ffd88b'),x-size/2,y-size/2,size,size);}
+ }
+ else if(b.depth===1){const a=Math.atan2(sun.y-p.y,sun.x-p.x);c.globalCompositeOperation='lighter';c.strokeStyle=b.index%3===0?'#99dafa':'#e9b982';c.globalAlpha=.32;c.lineWidth=1.3;c.beginPath();c.arc(0,0,r*1.014,a-1.15,a+1.15);c.stroke();}
   if(ring){c.globalCompositeOperation='source-over';c.save();c.rotate(-.36+b.index*.12+Math.sin(this.drawYaw)*.22);v8Rings(c,r,true);c.restore();}
   c.restore();
  }
@@ -200,7 +207,7 @@ Universe.prototype.drawNodes=function(c,t){
  for(const n of nodeObjects){
   if(!V7.visible.has(n.id)||n.el.style.visibility==='hidden')continue;
   const k=V8.points.get(n.id)?.k??0,p=n.screen,active=n.id===state.selected||n.id===state.hovered||n.id===V7.cursor&&V7.keyboard,hub=n.id===V8.anchors.get(k);
-  const size=(hub?60:active?42:25)*clamp(p.p,.65,1.55)*(1+.045*Math.sin(t*1.4+n.index));
+  const size=(hub?82:active?52:32)*clamp(p.p,.65,1.55)*(1+.045*Math.sin(t*1.4+n.index));
   const dim=Number(n.el.style.opacity||1);c.globalAlpha=clamp((hub?.92:active?.94:.58)*settings.glow*dim,0,1);
   c.drawImage(v8Sprite(V8COL[k]),p.x-size/2,p.y-size/2,size,size);
   if(hub){c.globalAlpha=.22*dim;c.strokeStyle=V8COL[k];c.lineWidth=.65;c.beginPath();c.arc(p.x,p.y,11,0,TAU);c.stroke();}
