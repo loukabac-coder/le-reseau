@@ -5,7 +5,7 @@ on:
     - cron: '7,22,37,52 * * * *'
   push:
     branches: [main, 'feat/**', 'fix/**']
-    paths: ['ui/**', '.github/workflows/reseau.yml', 'le-reseau-installation.zip']
+    paths: ['ui/**', 'tests/**', '.github/workflows/reseau.yml', 'le-reseau-installation.zip']
 permissions:
   contents: read
 concurrency:
@@ -21,24 +21,50 @@ jobs:
         with:
           node-version: '22'
       - run: unzip -q le-reseau-installation.zip -d build
-      - run: node ui/upgrade.mjs build
-      - run: node ui/v5.mjs build
+      - run: node ui/upgrade.mjs build && node ui/v5.mjs build && node ui/complete-v7.mjs build
       - run: node ui/verify.mjs build && node ui/verify-v5.mjs build
       - run: node --check build/notion.mjs && node --check build/build.mjs
       - name: Archiver uniquement le code testé, sans données ni secrets
         uses: actions/upload-artifact@v4
         with:
-          name: verified-v5-ui
+          name: verified-v7-ui
           retention-days: 7
           path: |
             build/app.js
             build/style.css
             build/shell.html
-  build:
+            ui/
+  browser:
     needs: verify
-    if: github.ref == 'refs/heads/main'
-    # Use the same protected environment as publication. Environment-scoped
-    # secrets are not available to a job unless it names that environment.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: unzip -q le-reseau-installation.zip -d build
+      - run: node ui/upgrade.mjs build && node ui/v5.mjs build && node ui/complete-v7.mjs build
+      - run: python -m pip install playwright==1.57.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/build_fixture.py
+      - name: Tester les interactions et le déchiffrement sur données synthétiques
+        run: python tests/browser_v7.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-v7-synthetic-results
+          retention-days: 7
+          path: |
+            tests/browser-report.json
+            previews/
+  build:
+    needs: [verify, browser]
+    if: always() && github.ref == 'refs/heads/main' && needs.verify.result == 'success' && (needs.browser.result == 'success' || needs.browser.result == 'skipped')
     environment: github-pages
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -69,8 +95,7 @@ jobs:
         with:
           node-version: '22'
       - run: unzip -q le-reseau-installation.zip -d build
-      - run: node ui/upgrade.mjs build
-      - run: node ui/v5.mjs build
+      - run: node ui/upgrade.mjs build && node ui/v5.mjs build && node ui/complete-v7.mjs build
       - run: node ui/verify.mjs build && node ui/verify-v5.mjs build
       - run: node build.mjs
         working-directory: build
