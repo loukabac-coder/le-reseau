@@ -86,7 +86,17 @@ with sync_playwright() as pw:
         if st(q)['paused']:q.locator('#motionBtn').click()
         for shape in ['blackhole','galaxy','brain','orbit','solar']:
             q.locator('[data-shape="'+shape+'"]').click();q.wait_for_timeout(120);check('Mode '+shape+' remains operational',st(q)['shape']==shape)
-        q.locator('[data-shape="blackhole"]').click();q.wait_for_timeout(500);q.screenshot(path=str(R/'previews/v7-blackhole-desktop.png'))
+        q.locator('[data-shape="galaxy"]').click();q.wait_for_timeout(800)
+        s8=lambda p:p.evaluate('window.__RESEAU_V8__.status()')
+        check('V8 starts, colored clusters and cache are present',s8(q)['version']=='8.0' and s8(q)['groups']>=3 and s8(q)['clouds']>=3)
+        check('Shader has no compilation error when GPU is available',not s8(q)['gpuError'] or 'indisponible' in s8(q)['gpuError'] or 'Canvas demandé' in s8(q)['gpuError'])
+        check('All cluster world positions are finite',q.evaluate('window.__RESEAU_V8__.status().positions.every(n=>n.position.every(Number.isFinite))'))
+        q.screenshot(path=str(R/'previews/v8-galaxy-desktop.png'))
+        q.locator('[data-shape="solar"]').click();q.wait_for_timeout(1300)
+        check('Sun and planets have cached procedural sphere textures',s8(q)['planetTextures']>=3 and s8(q)['planetDiscs']>=3)
+        q.screenshot(path=str(R/'previews/v8-solar-desktop.png'))
+        q.locator('[data-shape="blackhole"]').click();q.wait_for_timeout(800);q.screenshot(path=str(R/'previews/v8-blackhole-desktop.png'))
+        report['v8_metrics']={k:v for k,v in s8(q).items() if k in ['groups','particles','clouds','planetTextures','gpu','gpuError','renderMs','frameMs','budget']}
         report['metrics']={'desktop':v7(p),'mobile':v7(mobile),'renderer':st(p)['renderer']}
         for name in ['desktop','mobile']:
             report['metrics'][name]={k:v for k,v in report['metrics'][name].items() if k in ['gpu','gpuError','renderMs','frameMs','budget']}
