@@ -4,7 +4,7 @@ on:
   schedule:
     - cron: '7,22,37,52 * * * *'
   push:
-    branches: [main, feat/animated-universe-v4]
+    branches: [main, 'feat/**']
     paths: ['ui/**', '.github/workflows/reseau.yml', 'le-reseau-installation.zip']
 permissions:
   contents: read
@@ -22,8 +22,18 @@ jobs:
           node-version: '22'
       - run: unzip -q le-reseau-installation.zip -d build
       - run: node ui/upgrade.mjs build
-      - run: node ui/verify.mjs build
+      - run: node ui/v5.mjs build
+      - run: node ui/verify.mjs build && node ui/verify-v5.mjs build
       - run: node --check build/notion.mjs && node --check build/build.mjs
+      - name: Archiver uniquement le code testé, sans données ni secrets
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-v5-ui
+          retention-days: 7
+          path: |
+            build/app.js
+            build/style.css
+            build/shell.html
   build:
     needs: verify
     if: github.ref == 'refs/heads/main'
@@ -40,7 +50,8 @@ jobs:
           node-version: '22'
       - run: unzip -q le-reseau-installation.zip -d build
       - run: node ui/upgrade.mjs build
-      - run: node ui/verify.mjs build
+      - run: node ui/v5.mjs build
+      - run: node ui/verify.mjs build && node ui/verify-v5.mjs build
       - run: node build.mjs
         working-directory: build
         env:
