@@ -30,6 +30,8 @@ function v8Hubs(t,shape){
  const positions=V8POS[shape]||V8POS.galaxy;
  return positions.map((p,i)=>{const a=t*.013+i*1.7;return [p[0]+.025*Math.sin(a),p[1]+.025*Math.cos(a*1.3),p[2]+.025*Math.sin(a*.8)];});
 }
+const v8OldShape=Universe.prototype.changeShape;
+Universe.prototype.changeShape=function(shape){this.v8Hubs=null;return v8OldShape.call(this,shape);};
 const v8OldWorld=Universe.prototype.world;
 Universe.prototype.world=function(n){
  if(!n||!V8POS[settings.shape])return v8OldWorld.call(this,n);
@@ -137,7 +139,7 @@ function v8Sphere(){
 function v8Disc(id,b,lx,ly,t){
  const {S,coords}=v8Sphere(),sun=b.depth===0,angle=Math.atan2(ly,lx);
  let cached=V8.discs.get(id);const phase=Math.floor(t*(sun?6:2)),angleKey=Math.floor((angle+Math.PI)*10);
- if(cached&&((cached.phase===phase&&cached.angle===angleKey)||t-cached.t<.15))return cached.canvas;
+ if(cached&&((cached.phase===phase&&cached.angle===angleKey)||t-cached.t<(b.depth>1?3:.32)))return cached.canvas;
  const tex=v8Texture(id,b);let can=cached?.canvas;if(!can){can=document.createElement('canvas');can.width=can.height=S;}
  const c=can.getContext('2d'),img=c.createImageData(S,S),spin=t*(sun?.018:.009),len=Math.hypot(lx,ly)||1;
  const sx=lx/len*.92,sy=ly/len*.92,sz=.39;
@@ -146,6 +148,13 @@ function v8Disc(id,b,lx,ly,t){
   const dot=Math.max(0,nx*sx+ny*sy+nz*sz),illum=sun?.86+.14*nz:.045+.94*Math.pow(dot,.90),rim=sun?.13*Math.pow(1-nz,2):Math.pow(1-nz,3)*Math.max(0,dot)*.38;
   img.data[i]=clamp(tex.arr[j]*illum+rim*(sun?255:116),0,255);img.data[i+1]=clamp(tex.arr[j+1]*illum+rim*(sun?182:170),0,255);img.data[i+2]=clamp(tex.arr[j+2]*illum+rim*(sun?70:220),0,255);img.data[i+3]=255*edge;
  }c.putImageData(img,0,0);V8.discs.set(id,{canvas:can,t,phase,angle:angleKey});return can;
+}
+function v8FallbackDisc(b){
+ const key='fallback:'+b.depth+':'+b.index%7;
+ if(V8.stars.has(key))return V8.stars.get(key);
+ const can=document.createElement('canvas');can.width=can.height=96;const c=can.getContext('2d'),rgb=b.depth===0?[255,185,69]:V8PLANETS[b.index%7].map(x=>Math.round(x*255));
+ const g=c.createRadialGradient(31,27,0,48,48,47);g.addColorStop(0,'#fff5d8');g.addColorStop(.24,'rgb('+rgb.join(',')+')');g.addColorStop(.72,'rgb('+rgb.map(x=>Math.round(x*.48)).join(',')+')');g.addColorStop(1,'#080c14');
+ c.fillStyle=g;c.beginPath();c.arc(48,48,46,0,TAU);c.fill();V8.stars.set(key,can);return can;
 }
 function v8Rings(c,r,front){
  for(let k=0;k<8;k++){const a=front?0:Math.PI,b=front?Math.PI:TAU;c.strokeStyle=k===3?'#3b342e':k%2?'#ddc9aa':'#a98c65';c.lineWidth=r*(k===3?.07:.05);c.globalAlpha=k===3?.42:.42+.04*k;c.beginPath();c.ellipse(0,0,r*(1.37+k*.10),r*(.43+k*.033),0,a,b);c.stroke();}
@@ -159,6 +168,13 @@ Universe.prototype.drawSolar=function(c){
  }
  for(const n of nodeObjects){if(!V7.visible.has(n.id))continue;const b=V7.solar.get(n.id);if(!b)continue;ordered.push({n,b,p:this.project(this.world(n))});}
  ordered.sort((a,b)=>a.p.z-b.p.z);
+ // Generate at most one expensive sphere raster per frame. Prioritize visible planets
+ // over moons. Keep the existing raster until its next update is due.
+ const candidates=ordered.filter(({p})=>p.x>-80&&p.x<this.w+80&&p.y>-80&&p.y<this.h+80).sort((a,b)=>a.b.depth-b.b.depth);
+ let pending=candidates.find(({n})=>!V8.discs.has(n.id));
+ if(!pending&&candidates.length){this.v8PlanetCursor=((this.v8PlanetCursor||0)+1)%candidates.length;pending=candidates[this.v8PlanetCursor];}
+ if(pending){const {n,b,p}=pending;v8Disc(n.id,b,sun.x-p.x,sun.y-p.y,t);}
+ if(candidates.some(({n})=>!V8.discs.has(n.id)))this.lastSignature='';
  for(const {n,b,p} of ordered){
   const isSun=b.depth===0,base=isSun?52:b.depth===1?18+(b.index%4)*3:b.depth===2?7.2:4.7;
   const r=base*(this.w<760?.64:1)*clamp(p.p,.66,1.75)*clamp(Math.sqrt(this.zoom),.9,1.45);
@@ -167,7 +183,7 @@ Universe.prototype.drawSolar=function(c){
   c.save();c.translate(p.x,p.y);c.globalAlpha=1;
   if(isSun){c.globalCompositeOperation='lighter';const size=r*(5.6+.15*Math.sin(t*.8));c.globalAlpha=.90;c.drawImage(v8Sprite('#ffb54f'),-size/2,-size/2,size,size);c.globalAlpha=.52;c.drawImage(v8Sprite('#ffe39a'),-r*1.6,-r*1.6,r*3.2,r*3.2);c.globalCompositeOperation='source-over';}
   const ring=b.depth===1&&b.index%3===2;if(ring){c.save();c.rotate(-.36+b.index*.12+Math.sin(this.drawYaw)*.22);v8Rings(c,r,false);c.restore();}
-  c.globalAlpha=1;c.drawImage(v8Disc(n.id,b,sun.x-p.x,sun.y-p.y,t),-r*1.053,-r*1.053,r*2.106,r*2.106);
+  c.globalAlpha=1;c.drawImage(V8.discs.get(n.id)?.canvas||v8FallbackDisc(b),-r*1.053,-r*1.053,r*2.106,r*2.106);
   if(isSun){c.globalCompositeOperation='lighter';for(let j=0;j<17;j++){const a=j*TAU/17+t*.09,len=r*(1.05+.19*(.5+.5*Math.sin(t*.66+j*2.7)));c.globalAlpha=.15+.16*(.5+.5*Math.sin(j+t));c.strokeStyle=j%3?'#ffbf6a':'#fff0c4';c.lineWidth=.85;c.beginPath();c.moveTo(Math.cos(a)*r*.95,Math.sin(a)*r*.95);c.quadraticCurveTo(Math.cos(a+.15)*len,Math.sin(a+.15)*len,Math.cos(a+.27)*r,Math.sin(a+.27)*r);c.stroke();}}
   else if(b.depth===1){const a=Math.atan2(sun.y-p.y,sun.x-p.x);c.globalCompositeOperation='lighter';c.strokeStyle=b.index%3===0?'#99dafa':'#e9b982';c.globalAlpha=.32;c.lineWidth=1.3;c.beginPath();c.arc(0,0,r*1.014,a-1.15,a+1.15);c.stroke();}
   if(ring){c.globalCompositeOperation='source-over';c.save();c.rotate(-.36+b.index*.12+Math.sin(this.drawYaw)*.22);v8Rings(c,r,true);c.restore();}
@@ -201,5 +217,5 @@ Universe.prototype.stepFlight=function(dt){
 const v8OldDraw=Universe.prototype.draw;
 Universe.prototype.draw=function(){
  v8Refresh();this.v8Hubs=v8Hubs(this.time,settings.shape);
- v8OldDraw.call(this);V8.metrics={groups:GROUPS.filter((_,k)=>v8Weights()[k]>0).length,particles:this.particleCount||0};
+ v8OldDraw.call(this);const weights=v8Weights();V8.metrics={groups:Array.from(weights).filter(x=>x>0).length,particles:this.particleCount||0};
 };
