@@ -9,7 +9,7 @@ const root=resolve(process.argv[2]||'build'),here=dirname(fileURLToPath(import.m
 function ok(name,value){assert.ok(value,name);count++;console.log('PASS '+name);}
 const app=readFileSync(resolve(root,'app.js'),'utf8'),html=readFileSync(resolve(root,'shell.html'),'utf8'),css=readFileSync(resolve(root,'style.css'),'utf8');
 execFileSync(process.execPath,['--check',resolve(root,'app.js')]);ok('Generated JavaScript parses',true);
-ok('Version 6 in HTML and diagnostics',html.includes('content="6.0"')&&app.includes("version:'6.0'"));
+ok('Version 7 in HTML and diagnostics',html.includes('content="7.0"')&&app.includes("version:'7.0'"));
 ok('Expanded scene and horizon',app.includes('this.w<760?.72:.86')&&app.includes('this.scale*.205'));
 ok('Adaptive decorative particle budget',app.includes('this.budgetFactor||1')&&app.includes('length:15000'));
 ok('Flight draws a visible signal',app.includes('Universe.prototype.drawRoute')&&app.includes('this.drawRoute(this.ctx)'));
@@ -36,3 +36,6 @@ same('Unknown destination rejected','fx','removed',[]);
 for(const a of Object.keys(tree))for(const b of Object.keys(tree)){const r=route(a,b);for(let i=1;i<r.length;i++)assert.ok(tree[r[i]]===r[i-1]||tree[r[i-1]]===r[i]);}
 ok('Every segment in all route combinations is a real parent link',true);
 console.log(count+' V5 checks passed. Synthetic fixtures only.');
+
+ok('V7 keyboard and solar controls present',app.includes('ArrowRight')&&app.includes('toggleSolar')&&app.includes('prefs.speed'));
+ok('V7 settings key preserved',app.includes('le-reseau.v6.settings'));
