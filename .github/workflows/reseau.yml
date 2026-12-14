@@ -4,7 +4,7 @@ on:
   schedule:
     - cron: '7,22,37,52 * * * *'
   push:
-    branches: [main, 'feat/**']
+    branches: [main, 'feat/**', 'fix/**']
     paths: ['ui/**', '.github/workflows/reseau.yml', 'le-reseau-installation.zip']
 permissions:
   contents: read
@@ -37,6 +37,9 @@ jobs:
   build:
     needs: verify
     if: github.ref == 'refs/heads/main'
+    # Use the same protected environment as publication. Environment-scoped
+    # secrets are not available to a job unless it names that environment.
+    environment: github-pages
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -44,6 +47,23 @@ jobs:
       pages: write
       id-token: write
     steps:
+      - name: Vérifier la disponibilité des secrets sans les afficher
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          RESEAU_PASSWORD: ${{ secrets.RESEAU_PASSWORD }}
+        run: |
+          node - <<'JS'
+          const token = process.env.NOTION_TOKEN;
+          const password = process.env.RESEAU_PASSWORD;
+          if (!token) {
+            console.error('::error::NOTION_TOKEN absent du dépôt et de l’environnement github-pages.');
+            process.exitCode = 1;
+          }
+          if (!password || password.length < 20) {
+            console.error('::error::RESEAU_PASSWORD absent ou trop court. Enregistrer un secret de dépôt de ce nom, avec au moins 20 caractères. Aucune valeur ni longueur n’est affichée.');
+            process.exitCode = 1;
+          }
+          JS
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
