@@ -18,7 +18,7 @@ function v8Refresh(){
   list.sort((a,b)=>(a.id===GROUPS[k].id?-1:b.id===GROUPS[k].id?1:a.depth-b.depth)||a.id.localeCompare(b.id));
   if(list.length)V8.anchors.set(k,list[0].id);
   list.forEach((n,i)=>{
-   const rnd=seeded(v8hash(n.id));const az=i*2.399963+rnd()*.15,z=(i===0?0:Math.sin(i*2.147)*.78),r=n.id===V8.anchors.get(k)?0:.14+.33*Math.sqrt((i+.6)/Math.max(1,list.length));
+   const rnd=seeded(v8hash(n.id));const az=i*2.399963+rnd()*.15,z=(i===0?0:Math.sin(i*2.147)*.78),r=n.id===V8.anchors.get(k)?0:.105+.245*Math.sqrt((i+.6)/Math.max(1,list.length));
    const q=Math.sqrt(1-z*z);
    V8.points.set(n.id,{k,local:[Math.cos(az)*r*q,Math.sin(az)*r*q*.85,z*r],phase:rnd()*TAU});
    n.el.style.setProperty('--c',V8COL[k]);n.el.classList.toggle('v8-hub',n.id===V8.anchors.get(k));
@@ -68,8 +68,14 @@ function v8Cloud(k){
   const core=Math.exp(-r*r*19),cloud=Math.pow(Math.max(0,1-r),1.2)*Math.pow(clamp((n-.24)*1.8,0,1),2.3)*(.5+.5*arm);
   const wisps=Math.pow(Math.max(0,1-r),2)*Math.pow(n2,4);
   const i=(y*240+x)*4;for(let j=0;j<3;j++)img.data[i+j]=lerp(rgb[j],245,core*.60);
-  img.data[i+3]=255*clamp(cloud*.75+core*.22+wisps*.21,0,.70);
- }c.putImageData(img,0,0);V8.clouds.set(k,can);return can;
+  img.data[i+3]=255*clamp(cloud*.78+core*.34+wisps*.25,0,.70);
+ }c.putImageData(img,0,0);
+ // Dense sub-pixel stellar dust baked once into a slowly rotating texture.
+ const random=seeded(91201+k*739);c.save();c.globalCompositeOperation='lighter';
+ for(let i=0;i<380;i++){const a=random()*TAU,r=Math.pow(random(),1.7)*106,x=120+Math.cos(a+r*.021)*r,y=120+Math.sin(a+r*.021)*r*.80;
+  const bright=random(),size=bright>.97?3:bright>.85?1.5:.65; c.globalAlpha=(.15+.60*bright)*(1-.70*r/106);
+  if(bright>.97)c.drawImage(v8Sprite(V8COL[k]),x-4,y-4,8,8);else{c.fillStyle=bright>.85?'#fffae8':V8COL[k];c.fillRect(x,y,size,size);}
+ }c.restore();V8.clouds.set(k,can);return can;
 }
 function v8Weights(){
  const out=new Float32Array(6);for(const n of nodeObjects){if(!V7.visible.has(n.id))continue;const p=V8.points.get(n.id);if(p)out[p.k]=1;}
@@ -85,7 +91,7 @@ Universe.prototype.drawAtmosphere=function(c){
  const missing=pp.find(({k})=>weights[k]&&!V8.clouds.has(k));if(missing)v8Cloud(missing.k);
  if(pp.some(({k})=>weights[k]&&!V8.clouds.has(k)))this.lastSignature='';
  c.save();c.globalCompositeOperation='screen';
- for(const {k,p} of pp){if(!weights[k])continue;const size=this.scale*(1.12+.05*Math.sin(t*.16+k))*p.p;
+ for(const {k,p} of pp){if(!weights[k])continue;const size=this.scale*(.92+.045*Math.sin(t*.16+k))*p.p;
   c.save();c.translate(p.x,p.y);c.rotate(k*.8+t*.012+this.drawYaw*.22);
   const cloud=V8.clouds.get(k)||v8Sprite(V8COL[k]);
   c.globalAlpha=clamp(settings.glow*.94*weights[k],0,1);c.drawImage(cloud,-size/2,-size/2,size,size);
@@ -150,7 +156,7 @@ function v8Disc(id,b,lx,ly,t){
  const sx=lx/len*.92,sy=ly/len*.92,sz=.39;
  for(const {i,nx,ny,nz,u,v,edge} of coords){
   const X=Math.floor(((u+spin)%1+1)%1*tex.W),Y=Math.min(tex.H-1,Math.floor(v*tex.H)),j=(Y*tex.W+X)*3;
-  const dot=Math.max(0,nx*sx+ny*sy+nz*sz),illum=sun?.86+.14*nz:.045+.94*Math.pow(dot,.90),rim=sun?.13*Math.pow(1-nz,2):Math.pow(1-nz,3)*Math.max(0,dot)*.38;
+  const dot=Math.max(0,nx*sx+ny*sy+nz*sz),illum=sun?.86+.14*nz:.085+.91*Math.pow(dot,.90),rim=sun?.13*Math.pow(1-nz,2):Math.pow(1-nz,3)*Math.max(0,dot)*.38;
   img.data[i]=clamp(tex.arr[j]*illum+rim*(sun?255:116),0,255);img.data[i+1]=clamp(tex.arr[j+1]*illum+rim*(sun?182:170),0,255);img.data[i+2]=clamp(tex.arr[j+2]*illum+rim*(sun?70:220),0,255);img.data[i+3]=255*edge;
  }c.putImageData(img,0,0);V8.discs.set(id,{canvas:can,t,phase,angle:angleKey});return can;
 }
@@ -181,7 +187,7 @@ Universe.prototype.drawSolar=function(c){
  if(pending){const {n,b,p}=pending;v8Disc(n.id,b,sun.x-p.x,sun.y-p.y,t);}
  if(candidates.some(({n})=>!V8.discs.has(n.id)))this.lastSignature='';
  for(const {n,b,p} of ordered){
-  const isSun=b.depth===0,base=isSun?52:b.depth===1?18+(b.index%4)*3:b.depth===2?7.2:4.7;
+  const isSun=b.depth===0,base=isSun?49:b.depth===1?16+(b.index%4)*2.5:b.depth===2?6.6:4.3;
   const r=base*(this.w<760?.64:1)*clamp(p.p,.66,1.75)*clamp(Math.sqrt(this.zoom),.9,1.45);
   n.bodyRadius=r;n.el.style.width=n.el.style.height=Math.max(this.w<760?48:44,Math.ceil(r*2+10))+'px';
   if(p.x<-r*4||p.x>this.w+r*4||p.y<-r*4||p.y>this.h+r*4)continue;
