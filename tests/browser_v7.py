@@ -18,15 +18,21 @@ with sync_playwright() as pw:
     if os.environ.get('CHROMIUM_PATH'):options['executable_path']=os.environ['CHROMIUM_PATH']
     elif shutil.which('chromium'):options['executable_path']=shutil.which('chromium')
     browser=pw.chromium.launch(**options)
+    def pause_others(except_page=None):
+        # Avoid benchmarking several software-rendered WebGL tabs at the same time.
+        for other in pages:
+            if other is except_page or other.is_closed():continue
+            other.evaluate("if(window.__RESEAU_TEST__ && !window.__RESEAU_TEST__.status().paused)document.querySelector('#motionBtn').click()")
     def new_page(storage=None,mobile=False,reduced=False):
+        pause_others()
         page=browser.new_page(viewport={'width':390,'height':844} if mobile else {'width':1512,'height':945},reduced_motion='reduce' if reduced else 'no-preference',is_mobile=mobile,has_touch=mobile)
         pages.append(page);page.on('pageerror',lambda e:report['errors'].append(str(e)))
         if not str(report['storage_mode']).startswith('simulated'):
             try:
-                page.goto(url,timeout=5000)
+                page.goto(url,timeout=30000,wait_until='domcontentloaded')
                 report['storage_mode']='real localhost origin'
                 if storage is not None:
-                    page.evaluate('(s)=>{localStorage.clear();for(const [k,v] of Object.entries(s))localStorage.setItem(k,v)}',storage);page.reload()
+                    page.evaluate('(s)=>{localStorage.clear();for(const [k,v] of Object.entries(s))localStorage.setItem(k,v)}',storage);page.reload(wait_until='domcontentloaded')
                 return page
             except Exception as e:
                 if 'ERR_BLOCKED_BY_ADMINISTRATOR' not in str(e):raise
@@ -76,6 +82,8 @@ with sync_playwright() as pw:
         red=new_page(reduced=True);speed(red,3);click_node(red,'fx');check('Reduced motion opens without cinematic flight',st(red)['flight'] is None and st(red)['selected']==ids['fx'])
         mobile=new_page(mobile=True);mobile.wait_for_timeout(300);mobile.locator('[data-shape="solar"]').click();mobile.screenshot(path=str(R/'previews/v7-solar-mobile.png'));check('Mobile controls and solar mode work',st(mobile)['shape']=='solar' and mobile.locator('#focusV7').is_visible());check('Mobile has no horizontal page overflow',mobile.evaluate('document.documentElement.scrollWidth <= innerWidth'))
         mobile.locator('#immersionV7').click();mobile.locator('#exitImmersion').click();check('Mobile immersion can always be exited',not v7(mobile)['settings']['immersive'])
+        pause_others(q)
+        if st(q)['paused']:q.locator('#motionBtn').click()
         for shape in ['blackhole','galaxy','brain','orbit','solar']:
             q.locator('[data-shape="'+shape+'"]').click();q.wait_for_timeout(120);check('Mode '+shape+' remains operational',st(q)['shape']==shape)
         q.locator('[data-shape="blackhole"]').click();q.wait_for_timeout(500);q.screenshot(path=str(R/'previews/v7-blackhole-desktop.png'))
@@ -83,6 +91,7 @@ with sync_playwright() as pw:
         for name in ['desktop','mobile']:
             report['metrics'][name]={k:v for k,v in report['metrics'][name].items() if k in ['gpu','gpuError','renderMs','frameMs','budget']}
         if report['storage_mode']=='real localhost origin':
+            pause_others()
             live=browser.new_page(viewport={'width':1512,'height':945});live.on('pageerror',lambda e:report['errors'].append(str(e)))
             live.on('dialog',lambda dialog:dialog.accept('SYNTHETIC-only-browser-test-2026'))
             live.goto(url.replace('index.html','live.html'))
