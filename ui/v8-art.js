@@ -1,10 +1,10 @@
 /* V8 art direction: spatial islands, luminous stars and physically shaded procedural bodies.
    Operates on the existing graph and renderer. No additional data source. */
-const V8={revision:-1,points:new Map(),clouds:new Map(),stars:new Map(),textures:new Map(),discs:new Map(),metrics:{},geometry:null};
+const V8={revision:-1,points:new Map(),clouds:new Map(),stars:new Map(),textures:new Map(),discs:new Map(),metrics:{},geometry:null,anchors:new Map()};
 const V8COL=['#ffc47b','#a695ff','#65e8c1','#6ad9ff','#ff779c','#ffdc99'];
 const V8POS={
- galaxy:[[-.98,-.31,.20],[.64,-.67,-.31],[1.02,.37,.22],[-.65,.68,-.32],[.27,.83,.35],[.04,-.04,.12]],
- blackhole:[[-1.02,-.36,.18],[.65,-.74,-.32],[1.05,.34,.22],[-.61,.58,-.32],[.27,.90,.36],[.12,-.38,.22]],
+ galaxy:[[-.98,-.31,.20],[.64,-.61,-.31],[1.02,.30,.22],[-.72,.52,-.32],[.30,.65,.30],[.04,-.04,.12]],
+ blackhole:[[-1.02,-.36,.18],[.65,-.64,-.32],[1.05,.26,.22],[-.62,.49,-.32],[.30,.68,.30],[.12,-.35,.22]],
  brain:[[-.72,-.38,.24],[.63,-.52,-.30],[.68,.37,.31],[-.68,.40,-.33],[-.10,.62,.18],[.13,-.08,.38]]
 };
 GROUPS.forEach((g,i)=>{g.color=V8COL[i];});
@@ -12,15 +12,16 @@ const v8rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
 function v8hash(value){let h=2166136261;for(const c of String(value)){h=Math.imul(h^c.charCodeAt(0),16777619);}return h>>>0;}
 function v8Refresh(){
  if(V8.revision===state.graphRevision)return;
- v7RefreshGraph();V8.revision=state.graphRevision;V8.points.clear();V8.discs.clear();V8.textures.clear();
+ v7RefreshGraph();V8.revision=state.graphRevision;V8.points.clear();V8.anchors.clear();V8.discs.clear();V8.textures.clear();
  const groups=GROUPS.map(g=>nodeObjects.filter(n=>store.get(n.id)?.group===g.id));
  groups.forEach((list,k)=>{
   list.sort((a,b)=>(a.id===GROUPS[k].id?-1:b.id===GROUPS[k].id?1:a.depth-b.depth)||a.id.localeCompare(b.id));
+  if(list.length)V8.anchors.set(k,list[0].id);
   list.forEach((n,i)=>{
-   const rnd=seeded(v8hash(n.id));const az=i*2.399963+rnd()*.15,z=(i===0?0:Math.sin(i*2.147)*.78),r=n.id===GROUPS[k].id?0:.14+.33*Math.sqrt((i+.6)/Math.max(1,list.length));
+   const rnd=seeded(v8hash(n.id));const az=i*2.399963+rnd()*.15,z=(i===0?0:Math.sin(i*2.147)*.78),r=n.id===V8.anchors.get(k)?0:.14+.33*Math.sqrt((i+.6)/Math.max(1,list.length));
    const q=Math.sqrt(1-z*z);
    V8.points.set(n.id,{k,local:[Math.cos(az)*r*q,Math.sin(az)*r*q*.85,z*r],phase:rnd()*TAU});
-   n.el.style.setProperty('--c',V8COL[k]);n.el.classList.toggle('v8-hub',n.id===GROUPS[k].id);
+   n.el.style.setProperty('--c',V8COL[k]);n.el.classList.toggle('v8-hub',n.id===V8.anchors.get(k));
   });
  });
  // Stable, spaced planetary rings. Lunes of the same parent share no identical orbit.
@@ -198,7 +199,7 @@ Universe.prototype.drawNodes=function(c,t){
  c.save();c.globalCompositeOperation='lighter';
  for(const n of nodeObjects){
   if(!V7.visible.has(n.id)||n.el.style.visibility==='hidden')continue;
-  const k=V8.points.get(n.id)?.k??0,p=n.screen,active=n.id===state.selected||n.id===state.hovered||n.id===V7.cursor&&V7.keyboard,hub=n.id===GROUPS[k].id;
+  const k=V8.points.get(n.id)?.k??0,p=n.screen,active=n.id===state.selected||n.id===state.hovered||n.id===V7.cursor&&V7.keyboard,hub=n.id===V8.anchors.get(k);
   const size=(hub?60:active?42:25)*clamp(p.p,.65,1.55)*(1+.045*Math.sin(t*1.4+n.index));
   const dim=Number(n.el.style.opacity||1);c.globalAlpha=clamp((hub?.92:active?.94:.58)*settings.glow*dim,0,1);
   c.drawImage(v8Sprite(V8COL[k]),p.x-size/2,p.y-size/2,size,size);
